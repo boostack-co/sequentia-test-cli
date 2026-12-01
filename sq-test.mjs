@@ -44,6 +44,7 @@ import {
   fraseDeEfecto,
   necesitaConfirmacion,
   resolverPeticion,
+  variablesNoUsadas,
 } from "./catalog.mjs";
 import { mkdirSync, writeFileSync, existsSync } from "node:fs";
 import { dirname } from "node:path";
@@ -81,7 +82,7 @@ import {
  * Todo lo que el PARSER trata como booleano, de los dos carriles. Es solo la
  * forma (`--x`, `--x=true`); qué comando acepta cuál es otra lista, abajo.
  */
-const BOOLEAN_FLAGS = new Set(["json", "raw", "verbose", "yes", "help", "check", "refresh", "no-generate", "managed", "show-evidence"]);
+const BOOLEAN_FLAGS = new Set(["json", "raw", "verbose", "yes", "help", "check", "refresh", "no-generate", "managed", "show-evidence", "strict"]);
 
 /**
  * Alias cortos. Son booleanos: nunca pueden ser el valor de otra opción.
@@ -139,7 +140,7 @@ const API_SUBCOMMANDS = {
     posicionales: 2,
   },
   list: {
-    help: "Lista lo que declara la colección: scopes, qué escribe y qué cuesta.",
+    help: "Lista lo que declara la colección: scopes, qué escribe y qué cuesta. Con --verbose, sus variables.",
     opts: [],
     posicionales: 2,
   },
@@ -160,9 +161,11 @@ const API_SUBCOMMANDS = {
     posicionales: 3,
   },
   run: {
-    help: "Corre cualquier petición de la colección:  api run \'<nombre>\' [--var k=v]",
+    help: "Corre cualquier petición de la colección:  api run \'<nombre>\' [--var k=v] [--strict]",
     // `--yes` solo acá: es el único subcomando que puede disparar un efecto.
-    opts: ["var", "yes"],
+    // `--strict` convierte en error de uso el aviso de un `--var` que la
+    // petición no usa (#71).
+    opts: ["var", "yes", "strict"],
     // `api run <nombre>` son tres: el comando, el subcomando y la petición.
     posicionales: 3,
   },
@@ -444,7 +447,7 @@ async function comandoApi(flags, positional) {
   }
   assertKnownFlags(flags, opts, `api ${sub}`, API_FLAGS);
   const FORMAS = {
-    run: `${cmd} api run '<nombre>' [--var clave=valor]`,
+    run: `${cmd} api run '<nombre>' [--var clave=valor] [--strict]`,
     loop: `${cmd} api loop --kb <slug> '<pregunta>'`,
   };
   const forma = FORMAS[sub] ?? `${cmd} api ${sub}`;
@@ -756,11 +759,15 @@ async function comandoApi(flags, positional) {
       { header: "MÉTODO", get: (e) => e.metodo },
       { header: "SCOPES", get: (e) => e.scopes.join(" | ") || "—" },
       { header: "EFECTOS", get: (e) => efectosDe(e) },
+      // Las variables solo con --verbose: es lo que hay que pasar con --var, y
+      // sin verlas no hay forma de saber que un `--var query=…` no se usaría.
+      ...(flags.verbose ? [{ header: "VARIABLES", get: (e) => [...e.variables].join(", ") || "—" }] : []),
     ]);
     const escriben = filas.filter((e) => e.persists).length;
     const gastan = filas.filter((e) => e.spendsCredits).length;
     console.log(`\n${filas.length} peticiones · ${escriben} escriben · ${gastan} gastan créditos.`);
     console.log(`Para correr una:  ${cmd} api run '<nombre>'`);
+    if (!flags.verbose) console.log(`Para ver qué variables usa cada una:  ${cmd} api list --verbose`);
     return EXIT_OK;
   }
 
@@ -768,6 +775,18 @@ async function comandoApi(flags, positional) {
     const { entradas, coleccion } = cargarCatalogo();
     const entrada = buscarPeticion(entradas, positional[2]);
     const vars = parseVars(flags.var);
+
+    // Un `--var` que ninguna `{{clave}}` de la petición nombra no llega al
+    // servidor. Se avisa antes de la red y de la guarda: quien escribió
+    // `--var query=…` cree estar mandando su pregunta, y la respuesta —éxito,
+    // con la pregunta literal de la colección— no deja verlo (#71).
+    const sobrantes = variablesNoUsadas(entrada, vars);
+    if (sobrantes.length) {
+      const usa = entrada.variables.size ? `variables que sí usa: ${[...entrada.variables].join(", ")}` : "no usa ninguna variable";
+      const aviso = `${sobrantes.map((v) => `--var ${v}`).join(", ")} no lo usa esta petición; ${usa}`;
+      if (flags.strict) throw new UsageError(`${aviso}.\n  Sin --strict es solo un aviso; la lista completa:  ${cmd} api list --verbose`);
+      console.error(`aviso: ${aviso}. (Con --strict, es un error.)`);
+    }
 
     // La guarda va ANTES de resolver variables y antes de cualquier red, y sale
     // de la metadata de la propia petición: una petición nueva que escribe o
@@ -790,7 +809,9 @@ async function comandoApi(flags, positional) {
     const client = new SequentiaApiClient({ baseUrl: apiUrl, token, onDebug });
     // `{{kbId}}` es la variable que la colección usa para la KB, y acepta el
     // slug igual que `--kb`: se resuelve con una petición que no gasta nada.
-    if (vars.kbId !== undefined && !esUuid(vars.kbId)) {
+    // Solo si la petición la usa: un `kbId` sobrante ya se avisó arriba, y
+    // resolverlo sería salir a la red por una variable que no se manda.
+    if (vars.kbId !== undefined && entrada.variables.has("kbId") && !esUuid(vars.kbId)) {
       peticion = resolverPeticion(entrada, { ...vars, kbId: await resolveKbIdApi(client, vars.kbId) }, coleccion);
     }
     if (onDebug) onDebug(`celda ${apiUrl} · ${peticion.metodo} ${peticion.ruta}`);

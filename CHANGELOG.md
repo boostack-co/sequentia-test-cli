@@ -6,6 +6,11 @@ Los **números del menú son contrato público**: se agregan al final y no se re
 
 ## [Sin publicar]
 
+### Agregado
+
+- **`api run` avisa de un `--var` que la petición no usa** (#71): si la clave no aparece como `{{clave}}` en la ruta, la query, las cabeceras ni el cuerpo, lo dice por stderr junto con las variables que sí usa; con **`--strict`** sale `2`. Antes, `--var query=…` sobre `Query knowledge base (lexical)` —que trae la pregunta literal en el cuerpo— salía `0` habiendo mandado la pregunta de la colección. Un `kbId` sobrante tampoco se resuelve contra la red.
+- **`api list --verbose`** agrega la columna `VARIABLES`.
+
 ### Cambiado
 
 - **`collection/PUBLISHING.md` explica solo cómo se revendora la colección para un release**, con los comandos para bajarla de la celda y verificarla. Cómo se publica en un workspace de Postman deja de estar en este repo: no es algo que haga quien usa el CLI.
