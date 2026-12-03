@@ -259,7 +259,10 @@ export async function diagnosticar(client, { onPaso = () => {} } = {}) {
   }
 
   // --- Fase 2 y 3: sondeos, por etapas de dependencia ----------------------
-  const vars = {};
+  // Arranca con los defaults de la colección (`{{query}}`, `{{claim}}`): no los
+  // cosecha ningún sondeo, así que sin ellos la búsqueda léxica quedaría sin
+  // sondear para siempre y su scope saldría como no concluido.
+  const vars = Object.fromEntries((coleccion.variable ?? []).filter((v) => v.value !== "").map((v) => [v.key, v.value]));
   const confirmados = new Set();
   const orden = sondeosDe(entradas);
   const resultados = new Map();
