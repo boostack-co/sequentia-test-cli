@@ -4,6 +4,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), v
 
 Los **números del menú son contrato público**: se agregan al final y no se reasignan. Renumerar uno sería un cambio mayor, y hasta hoy no pasó.
 
+## [Sin publicar]
+
+### Cambiado
+
+- **`collection/PUBLISHING.md` pide correr todos los smokes después de revendorar** y repetir `api collection --check` antes de fechar una versión.
+
 ## [2.2.1] — 2026-12-03
 
 Colección, documentación y un arreglo de `api doctor`: ningún comando ni número de menú cambia.
@@ -119,4 +125,5 @@ Sin entrada de changelog: el archivo empieza en 2.2.0 y las versiones anteriores
 
 Primera versión publicada: el carril MCP, con el menú y el CLI.
 
+[2.2.1]: https://github.com/boostack-co/sequentia-test-cli/releases/tag/v2.2.1
 [2.2.0]: https://github.com/boostack-co/sequentia-test-cli/releases/tag/v2.2.0
