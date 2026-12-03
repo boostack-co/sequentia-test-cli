@@ -30,6 +30,8 @@ Lo que sigue sobre escrituras, créditos y scopes habla de las cinco carpetas RE
 | `apiKey` | Una key `sk_live_…`. Está tipada como *secret*, lo que **la enmascara en la interfaz y nada más**. Guardala como valor **current**, o en Postman Vault — **nunca como *initial***. El *initial* se sincroniza con el workspace, así que en un workspace **público** se publica: es la forma más fácil de regalar una credencial sin darse cuenta. Un valor *shared* o *initial* también sale en cualquier exportación del entorno. |
 | `kbId` | Corré *Knowledge Bases → List knowledge bases* y copiá un `id`. La consola te imprime el primero. |
 
+`query` y `claim` son **opcionales**: las peticiones que consultan (*Knowledge Bases → Query*, *Agent API → Query* y *Retrieve*, `query_knowledge_base` por MCP) mandan `{{query}}`, y las dos de verificar mandan `{{claim}}`. Vienen con una pregunta y una afirmación de ejemplo; cambialas en el entorno para preguntarle a tu KB lo que quieras. El cuerpo es JSON, así que una comilla doble dentro del valor va escapada (`\"`). Desde el CLI son `--var query=…` y `--var claim=…`.
+
 El default de `baseUrl` es **inalcanzable a propósito** (`.invalid`, reservado por RFC 2606). La razón no es cosmética: un default que resolviera es uno que alguien puede dejar puesto mientras su key `sk_live_…` viaja hacia él como bearer token en cada petición.
 
 **3. Probar `System → Health` primero.** No necesita key, así que un fallo ahí señala `baseUrl` y no la credencial. Cualquier otro orden hace que un token malo y un host mal copiado se vean igual.

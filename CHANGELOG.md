@@ -4,10 +4,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), v
 
 Los **números del menú son contrato público**: se agregan al final y no se reasignan. Renumerar uno sería un cambio mayor, y hasta hoy no pasó.
 
-## [Sin publicar]
+## [2.2.1] — 2026-12-03
+
+Colección, documentación y un arreglo de `api doctor`: ningún comando ni número de menú cambia.
+
+### Agregado
+
+- **Las peticiones que consultan y verifican toman la pregunta de una variable.** La colección se vendoró de nuevo desde la celda: *Knowledge Bases → Query*, *Agent API → Query* y *Retrieve* y `query_knowledge_base` mandan `{{query}}`, y las dos de verificar mandan `{{claim}}`. Traen por defecto los textos de ejemplo que antes iban fijos en el cuerpo, así que `api run` sin `--var` manda lo mismo que en la 2.2.0; con `--var query=…` o `--var claim=…` se pregunta otra cosa. Siguen siendo 21 peticiones · 7 escriben · 6 gastan créditos.
+
+### Corregido
+
+- **`api doctor` no usaba los valores por defecto de la colección.** Armaba las variables solo con lo que cosechaban sus propios sondeos, así que con la colección nueva la búsqueda léxica —que ahora manda `{{query}}`— quedaba sin sondear y `rag.query` salía como «el sondeo no concluyó». Ahora parte de los defaults de la colección, igual que `api run`.
 
 ### Cambiado
 
+- **`agent.write_audit` ya no figura entre los scopes que ningún formulario de keys otorga**, porque la plataforma ahora lo ofrece en uno. Lo dice la descripción general de la colección, que también viene de la celda.
 - **`collection/PUBLISHING.md` explica solo cómo se revendora la colección para un release**, con los comandos para bajarla de la celda y verificarla. Cómo se publica en un workspace de Postman deja de estar en este repo: no es algo que haga quien usa el CLI.
 - **La colección empaquetada se vendoró de nuevo desde la celda.** Solo cambia la descripción general: ya no cierra con una nota interna para quien mantiene el generador, y la lista de scopes que ningún formulario de keys otorga nombra `articles.write` una vez en vez de cuatro. Peticiones, scopes y variables no cambian.
 
