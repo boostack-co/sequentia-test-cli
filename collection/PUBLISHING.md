@@ -36,14 +36,22 @@ No hay ninguna coordenada de celda en este repo, y el job `secretos` del CI lo h
 
 ## Revendorar para un release
 
-Desde la raíz del repo, en una rama nueva desde `dev`:
+**El lanzador hace todo esto de una vez.** En una rama nueva desde `dev`, con `SQ_TEST_API_URL` apuntando a la celda (en el entorno o en el `.env` del CLI, el mismo que usa `api collection --check`):
+
+- **VS Code o Cursor:** *Terminal → Run Task* → «Colección: revendorar desde la celda (dry-run)» y después «Colección: revendorar desde la celda».
+- **Cualquier IDE o terminal:** `npm run collection:revendor:dry-run` y `npm run collection:revendor`. `--api-url <origen>` pisa la config para una corrida.
+
+`collection-revendor.mjs` baja los dos ficheros, comprueba su forma, los escribe tal como llegaron, y corre la sintaxis, todos los smokes, `api collection --check` contra la misma celda y el barrido de `secretos` con los patrones de `ci.yml`. El `--dry-run` solo baja y dice si algo cambiaría. **Nunca imprime el origen**: la salida dice `<origen de la celda>`, así que se pega en el PR tal cual. Sale con 0 si todo quedó en verde, 1 si algo falló, 2 por un problema de uso y 3 si la celda no respondió. Lo que queda a mano es el CHANGELOG y, si hace falta, `collection/README.md` (los puntos de abajo).
+
+A mano, desde la raíz del repo, en una rama nueva desde `dev`:
 
 ```bash
 curl -fsS <origen de la celda>/.well-known/postman-collection.json  -o collection/sequentia-api.postman_collection.json
 curl -fsS <origen de la celda>/.well-known/postman-environment.json -o collection/sequentia.postman_environment.json
 for f in *.mjs; do node --check "$f"; done
 node doctor-smoke.mjs && node commands-smoke.mjs && node agent-smoke.mjs \
-  && node collection-lint.mjs && node collection-sync-smoke.mjs && node loop-smoke.mjs
+  && node collection-lint.mjs && node collection-sync-smoke.mjs && node loop-smoke.mjs \
+  && node collection-revendor-smoke.mjs
 SQ_TEST_API_URL=<origen de la celda> node sq-test.mjs api collection --check
 node sq-test.mjs api list | tail -1
 ```

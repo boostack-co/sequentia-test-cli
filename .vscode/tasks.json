@@ -1,0 +1,20 @@
+{
+  // Revendorar la colección desde la celda (Terminal → Run Task).
+  // El origen sale de SQ_TEST_API_URL, del entorno o del .env del CLI: no se escribe acá.
+  // Procedimiento: collection/PUBLISHING.md
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Colección: revendorar desde la celda (dry-run)",
+      "type": "shell",
+      "command": "npm run collection:revendor:dry-run",
+      "problemMatcher": []
+    },
+    {
+      "label": "Colección: revendorar desde la celda",
+      "type": "shell",
+      "command": "npm run collection:revendor",
+      "problemMatcher": []
+    }
+  ]
+}

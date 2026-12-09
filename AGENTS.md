@@ -41,7 +41,8 @@ Lo que corre el CI, sin credenciales ni red:
 ```bash
 for f in *.mjs; do node --check "$f"; done
 node doctor-smoke.mjs && node commands-smoke.mjs && node agent-smoke.mjs \
-  && node collection-lint.mjs && node collection-sync-smoke.mjs && node loop-smoke.mjs
+  && node collection-lint.mjs && node collection-sync-smoke.mjs && node loop-smoke.mjs \
+  && node collection-revendor-smoke.mjs
 ```
 
 Y el barrido de `secretos` sobre el árbol, que tiene que salir vacío (los patrones están en `.github/workflows/ci.yml`). El CI no prueba contra un servidor: lo que dependa de uno lo verificás vos, y en el PR pegás la salida real, con keys, hosts y datos del workspace sustituidos por marcadores.
