@@ -8,6 +8,7 @@ Los **números del menú son contrato público**: se agregan al final y no se re
 
 ### Cambiado
 
+- **La carpeta `MCP` de la colección trae una petición por cada herramienta del servidor.** La colección se vendoró de nuevo desde la celda: pasa de tres `tools/call` de ejemplo a trece, entre el handshake y el cierre de la sesión. Dos de ellas escriben (`record_decision` y `report_gap`) y siete gastan créditos, así que «Run folder» sobre `MCP` desde Postman ahora deja datos en el workspace. El CLI no ejecuta esa carpeta, por lo que el catálogo de `api` no cambia: siguen siendo 21 peticiones · 7 escriben · 6 gastan créditos.
 - **`collection/PUBLISHING.md` pide correr todos los smokes después de revendorar** y repetir `api collection --check` antes de fechar una versión.
 
 ## [2.2.1] — 2026-12-03
