@@ -59,6 +59,8 @@
     "smoke": "node menu-smoke.mjs 1 1 \"\" b q",
     "doctor": "node sq-test.mjs api doctor",
     "lint:collection": "node collection-lint.mjs",
-    "smoke:sync": "node collection-sync-smoke.mjs"
+    "smoke:sync": "node collection-sync-smoke.mjs",
+    "collection:revendor": "node collection-revendor.mjs",
+    "collection:revendor:dry-run": "node collection-revendor.mjs --dry-run"
   }
 }

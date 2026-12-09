@@ -487,6 +487,8 @@ La referencia pública de las herramientas muestra ejemplos de `tools/call` suel
 | `collection-sync-smoke.mjs` | Ejercita el comparador sirviendo la colección —mutada a propósito— desde `127.0.0.1`, sin Postman ni credenciales. Corre en el CI. |
 | `loop.mjs` | El bucle: los contratos de respuesta, la política de riesgo y la traza. |
 | `loop-smoke.mjs` | Ejercita esa política y esos contratos con respuestas fabricadas, sin red ni modelo. Corre en el CI. |
+| `collection-revendor.mjs` | Para quien mantiene el repo: baja la colección de la celda a `collection/` y corre todo lo que pide un revendorado. No viaja en el paquete. |
+| `collection-revendor-smoke.mjs` | Ejercita ese lanzador con `127.0.0.1` de celda, sin red ni credenciales. Corre en el CI. |
 | `collection/` | La colección Postman pública y su entorno, más cómo se usa y cómo se mantiene. |
 | `sq-test.mjs` | El CLI: flags, subcomandos, formato, exit codes. |
 | `.env.example` | Plantilla de configuración. |

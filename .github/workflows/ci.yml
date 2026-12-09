@@ -146,6 +146,9 @@ jobs:
           # credencial, sin modelo y sin red. Un contrato mal escrito no falla,
           # deja pasar; una politica mal escrita manda algo que nadie evaluo.
           node loop-smoke.mjs
+          # El lanzador del revendorado, con 127.0.0.1 de celda: baja, valida la
+          # forma, no imprime el origen y barre con los mismos patrones de arriba.
+          node collection-revendor-smoke.mjs
 
       # El paquete que se publica, corrido de verdad. Es lo unico que ve lo que
       # `files` deja afuera: el CI corre desde el checkout, donde todo existe.
