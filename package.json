@@ -1,6 +1,6 @@
 {
   "name": "sequentia-test-cli",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "type": "module",
   "description": "Test de Integraciones SEQUENTIA — menú y CLI para el servidor MCP y la API REST /api/v1, con el bucle agéntico de recuperar, verificar y decidir.",
   "license": "Apache-2.0",

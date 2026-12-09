@@ -6,6 +6,10 @@ Los **números del menú son contrato público**: se agregan al final y no se re
 
 ## [Sin publicar]
 
+## [2.3.0] — 2026-12-09
+
+Un aviso nuevo en `api run` y la colección con todas las herramientas del servidor MCP. No cambia ningún comando ni número de menú.
+
 ### Agregado
 
 - **`api run` avisa de un `--var` que la petición no usa** (#71): si la clave no aparece como `{{clave}}` en la ruta, la query, las cabeceras ni el cuerpo, lo dice por stderr junto con las variables que sí usa; con **`--strict`** sale `2`. En la 2.2.0, `--var query=…` sobre `Query knowledge base (lexical)` —que traía la pregunta literal en el cuerpo— salía `0` habiendo mandado la pregunta de la colección, sin aviso. Un `kbId` sobrante tampoco se resuelve contra la red.
@@ -131,5 +135,6 @@ Sin entrada de changelog: el archivo empieza en 2.2.0 y las versiones anteriores
 
 Primera versión publicada: el carril MCP, con el menú y el CLI.
 
+[2.3.0]: https://github.com/boostack-co/sequentia-test-cli/releases/tag/v2.3.0
 [2.2.1]: https://github.com/boostack-co/sequentia-test-cli/releases/tag/v2.2.1
 [2.2.0]: https://github.com/boostack-co/sequentia-test-cli/releases/tag/v2.2.0
