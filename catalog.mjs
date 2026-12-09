@@ -329,6 +329,19 @@ export function resolverPeticion(entrada, vars, coleccion) {
   };
 }
 
+/**
+ * Los `--var` que la petición no usa: ninguna `{{clave}}` suya los nombra en la
+ * ruta, la query, las cabeceras ni el cuerpo.
+ *
+ * Sin esto, `--var query=…` sobre una petición cuyo cuerpo trae la pregunta
+ * literal salía con éxito habiendo mandado OTRA pregunta (#71): la opción se
+ * aceptaba y no se usaba, que es justo el fallo silencioso que el CLI rechaza
+ * para los flags. Se devuelven en el orden en que se pasaron.
+ */
+export function variablesNoUsadas(entrada, vars) {
+  return Object.keys(vars ?? {}).filter((clave) => !entrada.variables.has(clave));
+}
+
 /** Un resumen en una línea de lo que una petición cuesta y deja escrito. */
 export function efectosDe(entrada) {
   const partes = [];

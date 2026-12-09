@@ -6,6 +6,11 @@ Los **números del menú son contrato público**: se agregan al final y no se re
 
 ## [Sin publicar]
 
+### Agregado
+
+- **`api run` avisa de un `--var` que la petición no usa** (#71): si la clave no aparece como `{{clave}}` en la ruta, la query, las cabeceras ni el cuerpo, lo dice por stderr junto con las variables que sí usa; con **`--strict`** sale `2`. En la 2.2.0, `--var query=…` sobre `Query knowledge base (lexical)` —que traía la pregunta literal en el cuerpo— salía `0` habiendo mandado la pregunta de la colección, sin aviso. Un `kbId` sobrante tampoco se resuelve contra la red.
+- **`api list --verbose`** agrega la columna `VARIABLES`.
+
 ### Cambiado
 
 - **La carpeta `MCP` de la colección trae una petición por cada herramienta del servidor.** La colección se vendoró de nuevo desde la celda: pasa de tres `tools/call` de ejemplo a trece, entre el handshake y el cierre de la sesión. Dos de ellas escriben (`record_decision` y `report_gap`) y siete gastan créditos, así que «Run folder» sobre `MCP` desde Postman ahora deja datos en el workspace. El CLI no ejecuta esa carpeta, por lo que el catálogo de `api` no cambia: siguen siendo 21 peticiones · 7 escriben · 6 gastan créditos.
