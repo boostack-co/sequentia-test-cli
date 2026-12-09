@@ -13,4 +13,6 @@ package-lock.json
 Thumbs.db
 *.swp
 .idea/
-.vscode/
+# Solo las tareas del repo se versionan: el resto de .vscode es de cada uno.
+.vscode/*
+!.vscode/tasks.json

@@ -1,6 +1,6 @@
 # Colección Postman de la API de Sequentia
 
-Las superficies que aceptan **API key**: la REST bajo `/api/v1`, incluido el carril agéntico, y un ejemplo del servidor MCP. Se importa, se rellenan tres variables y corre contra tu workspace.
+Las superficies que aceptan **API key**: la REST bajo `/api/v1`, incluido el carril agéntico, y las herramientas del servidor MCP. Se importa, se rellenan tres variables y corre contra tu workspace.
 
 Es una **copia vendorada** del artefacto que genera la plataforma (ver [PUBLISHING.md](PUBLISHING.md)) y el mismo que usa el CLI de este repo como **catálogo ejecutable**. Trae seis carpetas:
 
@@ -11,7 +11,7 @@ Es una **copia vendorada** del artefacto que genera la plataforma (ver [PUBLISHI
 | `Agent API` | el carril agéntico: `Retrieve`, `Verify`, `Query`, `Feedback`, `Report a knowledge gap`, `Record an agent decision`, `Index status` | sí |
 | `Ingest (iPaaS)` | crear un borrador, buscar artículos, listar KBs | sí |
 | `Bulk article edits` | ediciones en lote de hasta 200 artículos de una KB: renombrar, mover de categoría, deprecar | sí |
-| `MCP` | el handshake de MCP y tres `tools/call` de ejemplo, contra `{{mcpUrl}}` | **no**: es otro transporte y el CLI lo cubre por su carril propio |
+| `MCP` | el handshake de MCP, un `tools/call` por cada herramienta del servidor (trece) y el cierre de la sesión, contra `{{mcpUrl}}` | **no**: es otro transporte y el CLI lo cubre por su carril propio |
 
 Lo que sigue sobre escrituras, créditos y scopes habla de las cinco carpetas REST, que son las que el CLI ejecuta. `node sq-test.mjs api list` imprime ese catálogo con los nombres exactos.
 
@@ -54,7 +54,7 @@ Las tres de `Bulk article edits` traen ids de relleno que responden `404` y no e
 
 **Seis gastan créditos** de IA: las tres de `Agent API` —`Retrieve (bring your own LLM)`, `Verify a claim` y `Query (Sequentia synthesises)`—, `Ingest (iPaaS) → Create a draft article`, y `Bulk rename articles` y `Bulk move articles to a category`, que reindexan los publicados. `Bulk deprecate articles` escribe pero no cobra. La que sorprende es `Retrieve`: **los gasta aunque no sintetice nada**, porque embebe la consulta en cada llamada.
 
-La carpeta `MCP` no escribe, pero sus tres `tools/call` declaran que gastan créditos: corrida desde Postman con «Run folder», también cobra.
+La carpeta `MCP` también escribe y cobra, y corrida desde Postman con «Run folder» hace las dos cosas: `record_decision` deja una fila en la auditoría de decisiones del workspace, `report_gap` deja un hueco en las sugerencias de la KB (repetirla solo suma una ocurrencia), y siete de sus `tools/call` declaran que gastan créditos (`list_knowledge_bases`, `query_knowledge_base`, `verify_claim`, `search_articles`, `get_article`, `list_categories` y `get_canonical_answer`).
 
 Un caso que sorprende al revés: `Knowledge Bases → Query knowledge base (lexical)` **no gasta créditos** pese a llamarse *query* y pedir `rag.query`. Es búsqueda léxica.
 

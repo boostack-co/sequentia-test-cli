@@ -4,6 +4,22 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), v
 
 Los **números del menú son contrato público**: se agregan al final y no se reasignan. Renumerar uno sería un cambio mayor, y hasta hoy no pasó.
 
+## [Sin publicar]
+
+## [2.3.0] — 2026-12-09
+
+Un aviso nuevo en `api run` y la colección con todas las herramientas del servidor MCP. No cambia ningún comando ni número de menú.
+
+### Agregado
+
+- **`api run` avisa de un `--var` que la petición no usa** (#71): si la clave no aparece como `{{clave}}` en la ruta, la query, las cabeceras ni el cuerpo, lo dice por stderr junto con las variables que sí usa; con **`--strict`** sale `2`. En la 2.2.0, `--var query=…` sobre `Query knowledge base (lexical)` —que traía la pregunta literal en el cuerpo— salía `0` habiendo mandado la pregunta de la colección, sin aviso. Un `kbId` sobrante tampoco se resuelve contra la red.
+- **`api list --verbose`** agrega la columna `VARIABLES`.
+
+### Cambiado
+
+- **La carpeta `MCP` de la colección trae una petición por cada herramienta del servidor.** La colección se vendoró de nuevo desde la celda: pasa de tres `tools/call` de ejemplo a trece, entre el handshake y el cierre de la sesión. Dos de ellas escriben (`record_decision` y `report_gap`) y siete gastan créditos, así que «Run folder» sobre `MCP` desde Postman ahora deja datos en el workspace. El CLI no ejecuta esa carpeta, por lo que el catálogo de `api` no cambia: siguen siendo 21 peticiones · 7 escriben · 6 gastan créditos.
+- **`collection/PUBLISHING.md` pide correr todos los smokes después de revendorar** y repetir `api collection --check` antes de fechar una versión.
+
 ## [2.2.1] — 2026-12-03
 
 Colección, documentación y un arreglo de `api doctor`: ningún comando ni número de menú cambia.
@@ -119,4 +135,6 @@ Sin entrada de changelog: el archivo empieza en 2.2.0 y las versiones anteriores
 
 Primera versión publicada: el carril MCP, con el menú y el CLI.
 
+[2.3.0]: https://github.com/boostack-co/sequentia-test-cli/releases/tag/v2.3.0
+[2.2.1]: https://github.com/boostack-co/sequentia-test-cli/releases/tag/v2.2.1
 [2.2.0]: https://github.com/boostack-co/sequentia-test-cli/releases/tag/v2.2.0

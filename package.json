@@ -1,6 +1,6 @@
 {
   "name": "sequentia-test-cli",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "type": "module",
   "description": "Test de Integraciones SEQUENTIA — menú y CLI para el servidor MCP y la API REST /api/v1, con el bucle agéntico de recuperar, verificar y decidir.",
   "license": "Apache-2.0",
@@ -59,6 +59,8 @@
     "smoke": "node menu-smoke.mjs 1 1 \"\" b q",
     "doctor": "node sq-test.mjs api doctor",
     "lint:collection": "node collection-lint.mjs",
-    "smoke:sync": "node collection-sync-smoke.mjs"
+    "smoke:sync": "node collection-sync-smoke.mjs",
+    "collection:revendor": "node collection-revendor.mjs",
+    "collection:revendor:dry-run": "node collection-revendor.mjs --dry-run"
   }
 }

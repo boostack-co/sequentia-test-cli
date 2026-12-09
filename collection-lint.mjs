@@ -76,7 +76,7 @@ for (const entrada of entradas.values()) for (const v of entrada.variables) emit
  * peticiones que el catálogo salta por declarar otro transporte.
  *
  * Sin esto, `{{mcpUrl}}` se denunciaba como variable que nadie usa: la usan las
- * siete peticiones de MCP, que este CLI no ejecuta y por eso no entran al
+ * peticiones de la carpeta MCP, que este CLI no ejecuta y por eso no entran al
  * catálogo. El chequeo de «sobra» tiene que mirar el documento entero — lo que
  * el entorno declara es para quien abre Postman, no solo para quien corre el
  * CLI. El de «nadie la define», en cambio, sigue mirando el catálogo: ahí lo

@@ -160,8 +160,8 @@ El otro frente de integración de Sequentia: la REST que acepta API key. Entra p
 | Comando | Qué hace |
 | :--- | :--- |
 | `api health` | Comprueba que la celda responde. **No usa credencial.** |
-| `api list` | Lista lo que declara la colección: scopes, qué escribe y qué cuesta. Tampoco usa credencial ni red. |
-| `api run '<nombre>'` | Corre cualquier petición de la colección. `[--var clave=valor] [--yes]` |
+| `api list` | Lista lo que declara la colección: scopes, qué escribe y qué cuesta. Con `--verbose`, las variables de cada petición. Tampoco usa credencial ni red. |
+| `api run '<nombre>'` | Corre cualquier petición de la colección. `[--var clave=valor] [--yes] [--strict]` |
 | `api retrieve` | Recupera fragmentos con procedencia, sin generar nada. `--kb --q [--max-results 1-50] --yes` |
 | `api query` | El carril gestionado: Sequentia sintetiza. `--kbs a,b --q [--max-results 1-20] --yes` |
 | `api verify` | Juzga si una afirmación está fundamentada. `--kb --claim --yes` |
@@ -184,10 +184,11 @@ node sq-test.mjs api run 'Get knowledge base' --var kbId=<slug o uuid>
 
 `api run` es al carril REST lo que `call <tool>` es al MCP: **la colección son datos**, así que agregar un endpoint no requiere tocar el CLI. El nombre se puede dar completo (`Agent API / Retrieve (bring your own LLM)`), solo el de la petición (`Retrieve (bring your own LLM)`) o como fragmento (`Retrieve`); si coincide con varias, **no elige por vos** — las enumera. En un banco de pruebas correr otra cosa de la que se pidió invalida el experimento, y acá hay peticiones que escriben.
 
-Tres guardas corren **antes de cualquier red**:
+Estas guardas corren **antes de cualquier red**:
 
 - **`--yes` sale de la metadata de la petición**, no de una lista mantenida a mano. Una petición nueva que persiste o gasta créditos **nace protegida**.
 - **Una variable sin resolver es un error de uso.** Sin eso, un `{{kbId}}` viaja como texto literal dentro de la ruta y lo que devuelve el servidor se lee como un fallo suyo.
+- **Un `--var` que la petición no usa se avisa por stderr** (`--var query no lo usa esta petición; variables que sí usa: kbId`), y con `--strict` es un error de uso. Sin eso, `--var query=…` sobre una petición que trae la pregunta literal en el cuerpo salía con éxito habiendo mandado otra pregunta. Qué variables usa cada petición: `api list --verbose` (o `--json`).
 - **`baseUrl` y `apiKey` no se pueden pasar con `--var`.** El host sale de `SQ_TEST_API_URL` y el token de `SQ_TEST_TOKEN`; que no puedan venir de otro lado es lo que impide que una colección —o un comando pegado— mande tu API key a un servidor ajeno.
 
 **Son dos endpoints distintos, y ahí empiezan casi todos los problemas.** El de MCP (`SQ_TEST_URL`) suele ser el gateway universal, el mismo para todos. La API REST la sirve **tu celda**, así que `SQ_TEST_API_URL` es un host propio y no tiene default: un valor por defecto acá sería un host ajeno recibiendo tu API key como bearer token en cada petición.
@@ -486,6 +487,8 @@ La referencia pública de las herramientas muestra ejemplos de `tools/call` suel
 | `collection-sync-smoke.mjs` | Ejercita el comparador sirviendo la colección —mutada a propósito— desde `127.0.0.1`, sin Postman ni credenciales. Corre en el CI. |
 | `loop.mjs` | El bucle: los contratos de respuesta, la política de riesgo y la traza. |
 | `loop-smoke.mjs` | Ejercita esa política y esos contratos con respuestas fabricadas, sin red ni modelo. Corre en el CI. |
+| `collection-revendor.mjs` | Para quien mantiene el repo: baja la colección de la celda a `collection/` y corre todo lo que pide un revendorado. No viaja en el paquete. |
+| `collection-revendor-smoke.mjs` | Ejercita ese lanzador con `127.0.0.1` de celda, sin red ni credenciales. Corre en el CI. |
 | `collection/` | La colección Postman pública y su entorno, más cómo se usa y cómo se mantiene. |
 | `sq-test.mjs` | El CLI: flags, subcomandos, formato, exit codes. |
 | `.env.example` | Plantilla de configuración. |

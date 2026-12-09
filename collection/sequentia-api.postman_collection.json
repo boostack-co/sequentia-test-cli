@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Sequentia — Public APIs",
-    "description": "Sequentia's API-key surfaces: the REST API under `/api/v1` and the MCP server.\n\n**Running the whole collection WRITES to the workspace, and nothing here cleans up.** Point it at a workspace you are willing to leave marked, not at production, or run the read-only requests one at a time:\n\n- **Agent API → Feedback** leaves a helpfulness-feedback row against the captured `retrievalId`, which feeds the KB's analytics.\n- **Agent API → Report a knowledge gap** leaves a knowledge-gap row in the KB's gap queue, visible to whoever triages it.\n- **Agent API → Record an agent decision** leaves an agent.decision_recorded row in the workspace audit trail, and for `escalated` one escalation in Measure results.\n- **Ingest (iPaaS) → Create a draft article** leaves a DRAFT article in the KB — unpublished, but real content someone has to delete.\n- **Bulk article edits → Bulk rename articles** leaves new titles on the listed articles (a version each; published ones are re-indexed, and a title moderation holds is quarantined).\n- **Bulk article edits → Bulk move articles to a category** leaves the listed articles moved to another category, all or nothing (published ones are re-indexed, and mirror KBs follow).\n- **Bulk article edits → Bulk deprecate articles** leaves the listed articles DEPRECATED — published ones leave search, answers and the Help Center until someone republishes them.\n\nNothing in this collection deletes or reverts any of it — removing a draft, a gap row or a feedback row, and undoing a bulk edit (a title from the article's version history, a deprecated article by republishing it), is an Admin Studio job. The bulk edits ship with placeholder ids that answer 404 and write nothing until you replace them.\n\n**8 of the requests spend AI credits** on every run: *Agent API → Query (Sequentia synthesises)*, *Agent API → Retrieve (bring your own LLM)*, *Agent API → Verify a claim*, *Ingest (iPaaS) → Create a draft article*, *Bulk article edits → Bulk rename articles*, *Bulk article edits → Bulk move articles to a category*, *MCP → query_knowledge_base*, *MCP → verify_claim*. *Knowledge Bases → Query* does NOT, despite the name — it is a lexical article search.\n\nWhether that lands on Sequentia credits or on your own provider key depends on the STAGE, not on the request: **embeddings are Sequentia-billed with no BYOAI path at all** (`ai-gateway.ts`, the pre-call credit gate says so in as many words), and *Agent → Retrieve* embeds the query on every call. Completions do follow a BYOAI key — and where `ENABLE_BYOAI_PLATFORM_FEE` is on, a 20% platform fee still debits Sequentia credits for them. So BYOAI moves part of the bill, never all of it: a workspace can still run out of credits, or collect a 402, on a run whose completions were all external.\n\n**And 1 more carries a flat per-call debit**: *MCP → list_knowledge_bases*. It is 1 credit per call by default, a rate set in the platform's operations console. Everything else bills nothing.\n\n**Setup.** Import the companion environment, then fill in four values. `baseUrl` — NOT a vanity host: REST is served per DEPLOYMENT, so copy the origin of the direct URL in Admin Studio → MCP Server (e.g. `https://your-cell.example`). `mcpUrl` — the full MCP endpoint from that same page — copy what it shows rather than assuming its shape. It is USUALLY a different host from `baseUrl` (the universal gateway, stable across cell migrations), but a deployment whose config does not know that gateway falls back to this cell's own origin + `/mcp`, and then the two DO share a host. Both ship as unreachable placeholders on purpose — a default that happens to resolve is one a reader can leave in place while their key travels to it as a bearer token. `apiKey` — and NO clickable form mints one key that runs this whole collection, which is the part worth knowing before you start. **Admin Studio → Agent Playground**, with every box ticked, is the best single credential; the form preselects only three of them, and a key accepted straight from it fails most of the Agent API folder. Outside it: `analytics.read`, `articles.write` and `gaps.read`. The per-form offer lists and which request needs what are in `docs/customer/api/postman/README.md`. And `kbId` — run *Knowledge Bases → List* and copy an id. Those four are all a person MUST fill: `articleId`, `retrievalId` and `mcpSessionId` are captured by the requests that produce them.\n\n**Your own question.** Every query request (*Knowledge Bases → Query*, *Agent API → Query* and *Retrieve*, MCP `query_knowledge_base`) sends `{{query}}`, and both verify requests send `{{claim}}`. They ship with an example value; change them in the environment to ask your KB anything. The body is JSON, so a value containing a double quote must escape it (`\\\"`).\n\nThe `apiKey` variable is typed `secret`, which MASKS it in the UI and nothing more: a shared or initial value can still leave in an export. Keep the real key as a current value, or in Postman Vault.\n\n**Auth.** Bearer token on every request except *System → Health*.\n\n**Entitlement.** The whole Agent API folder, the MCP folder and *Knowledge Bases → Query* need the agentic API module (Team plan or above). Without it they answer 402 — that is a plan issue, not a bad key.\n\n**Scopes.** Each request names the scope it needs in its own description; read those rather than assuming a universal default. The General APIs form starts with `kb.read`, `kb.search` and `articles.read` ticked, none of which covers the Agent API or the KB query. Only `query`, `retrieve` and `verify` take a broad `rag.query` in place of their dedicated scope; `gap-report` needs `gaps.write`, `index-status` needs `kb.read`, and `feedback` and `decision` have no alternative at all. *Create a draft article* and the three bulk edits need `articles.write`, which of the key forms only the Account Secrets iPaaS preset grants.\n\n**Machine-readable.** Every request's description ends with a fenced `sq-test` JSON block — scopes, what it persists, whether it spends credits, what it captures and its transport — which is the contract tooling such as `sequentia-test-cli` loads this collection by. The MCP folder is marked `transport: \"mcp\"`, so a REST consumer skips it while it stays runnable here.",
+    "description": "Sequentia's API-key surfaces: the REST API under `/api/v1` and the MCP server.\n\n**Running the whole collection WRITES to the workspace, and nothing here cleans up.** Point it at a workspace you are willing to leave marked, not at production, or run the read-only requests one at a time:\n\n- **Agent API → Feedback** leaves a helpfulness-feedback row against the captured `retrievalId`, which feeds the KB's analytics.\n- **Agent API → Report a knowledge gap** leaves a knowledge-gap row in the KB's gap queue, visible to whoever triages it.\n- **Agent API → Record an agent decision** leaves an agent.decision_recorded row in the workspace audit trail, and for `escalated` one escalation in Measure results.\n- **Ingest (iPaaS) → Create a draft article** leaves a DRAFT article in the KB — unpublished, but real content someone has to delete.\n- **Bulk article edits → Bulk rename articles** leaves new titles on the listed articles (a version each; published ones are re-indexed, and a title moderation holds is quarantined).\n- **Bulk article edits → Bulk move articles to a category** leaves the listed articles moved to another category, all or nothing (published ones are re-indexed, and mirror KBs follow).\n- **Bulk article edits → Bulk deprecate articles** leaves the listed articles DEPRECATED — published ones leave search, answers and the Help Center until someone republishes them.\n- **MCP → 15. tools/call — record_decision** leaves a decision row in the workspace's governance audit trail.\n- **MCP → 16. tools/call — report_gap** leaves a gap in the KB's Gap Suggestions (a repeat run only counts another occurrence), visible to whoever triages them.\n\nNothing in this collection deletes or reverts any of it — removing a draft, a gap row, a feedback row or an audit entry, and undoing a bulk edit (a title from the article's version history, a deprecated article by republishing it), is an Admin Studio job. The bulk edits ship with placeholder ids that answer 404 and write nothing until you replace them.\n\n**9 of the requests spend AI credits** on every run: *Agent API → Query (Sequentia synthesises)*, *Agent API → Retrieve (bring your own LLM)*, *Agent API → Verify a claim*, *Ingest (iPaaS) → Create a draft article*, *Bulk article edits → Bulk rename articles*, *Bulk article edits → Bulk move articles to a category*, *MCP → query_knowledge_base*, *MCP → verify_claim*, *MCP → get_canonical_answer*. *Knowledge Bases → Query* does NOT, despite the name — it is a lexical article search.\n\nWhether that lands on Sequentia credits or on your own provider key depends on the STAGE, not on the request: **embeddings are Sequentia-billed with no BYOAI path at all** (`ai-gateway.ts`, the pre-call credit gate says so in as many words), and *Agent → Retrieve* embeds the query on every call. Completions do follow a BYOAI key — and where `ENABLE_BYOAI_PLATFORM_FEE` is on, a 20% platform fee still debits Sequentia credits for them. So BYOAI moves part of the bill, never all of it: a workspace can still run out of credits, or collect a 402, on a run whose completions were all external.\n\n**And 4 more carry a flat per-call debit**: *MCP → list_knowledge_bases*, *MCP → search_articles*, *MCP → get_article*, *MCP → list_categories*. It is 1 credit per call by default, a rate set in the platform's operations console. Everything else bills nothing.\n\n**Setup.** Import the companion environment, then fill in four values. `baseUrl` — NOT a vanity host: REST is served per DEPLOYMENT, so copy the origin of the direct URL in Admin Studio → MCP Server (e.g. `https://your-cell.example`). `mcpUrl` — the full MCP endpoint from that same page — copy what it shows rather than assuming its shape. It is USUALLY a different host from `baseUrl` (the universal gateway, stable across cell migrations), but a deployment whose config does not know that gateway falls back to this cell's own origin + `/mcp`, and then the two DO share a host. Both ship as unreachable placeholders on purpose — a default that happens to resolve is one a reader can leave in place while their key travels to it as a bearer token. `apiKey` — and NO clickable form mints one key that runs this whole collection, which is the part worth knowing before you start. **Admin Studio → Agent Playground**, with every box ticked, is the best single credential; the form preselects only three of them, and a key accepted straight from it fails most of the Agent API folder. Outside it: `analytics.read`, `articles.write` and `gaps.read`. The per-form offer lists and which request needs what are in `docs/customer/api/postman/README.md`. And `kbId` — run *Knowledge Bases → List* and copy an id. Those four are all a person MUST fill: `articleId`, `retrievalId` and `mcpSessionId` are captured by the requests that produce them.\n\n**Your own question.** Every query request (*Knowledge Bases → Query*, *Agent API → Query* and *Retrieve*, MCP `query_knowledge_base`) sends `{{query}}`, and both verify requests send `{{claim}}`. They ship with an example value; change them in the environment to ask your KB anything. The body is JSON, so a value containing a double quote must escape it (`\\\"`).\n\nThe `apiKey` variable is typed `secret`, which MASKS it in the UI and nothing more: a shared or initial value can still leave in an export. Keep the real key as a current value, or in Postman Vault.\n\n**Auth.** Bearer token on every request except *System → Health*.\n\n**Entitlement.** The whole Agent API folder, the MCP folder and *Knowledge Bases → Query* need the agentic API module (Team plan or above). Without it they answer 402 — that is a plan issue, not a bad key.\n\n**Scopes.** Each request names the scope it needs in its own description; read those rather than assuming a universal default. The General APIs form starts with `kb.read`, `kb.search` and `articles.read` ticked, none of which covers the Agent API or the KB query. Only `query`, `retrieve` and `verify` take a broad `rag.query` in place of their dedicated scope; `gap-report` needs `gaps.write`, `index-status` needs `kb.read`, and `feedback` and `decision` have no alternative at all. *Create a draft article* and the three bulk edits need `articles.write`, which of the key forms only the Account Secrets iPaaS preset grants.\n\n**Machine-readable.** Every request's description ends with a fenced `sq-test` JSON block — scopes, what it persists, whether it spends credits, what it captures and its transport — which is the contract tooling such as `sequentia-test-cli` loads this collection by. The MCP folder is marked `transport: \"mcp\"`, so a REST consumer skips it while it stays runnable here.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -281,7 +281,8 @@
                   "let producedFor = '';",
                   "const sentBody = pm.variables.replaceIn(pm.request.body?.raw || '');",
                   "try {",
-                  "    const parsed = JSON.parse(sentBody);",
+                  "    const sent = JSON.parse(sentBody);",
+                  "    const parsed = (sent && sent.params && sent.params.arguments) || sent || {};",
                   "    const many = Array.isArray(parsed.knowledgeBaseIds) ? parsed.knowledgeBaseIds : [];",
                   "    producedFor = many.length ? many.join(',') : (parsed.knowledgeBaseId || '');",
                   "} catch (e) {",
@@ -365,7 +366,8 @@
                   "let currentKb = '';",
                   "const sentBody = pm.variables.replaceIn(pm.request.body?.raw || '');",
                   "try {",
-                  "    const parsed = JSON.parse(sentBody);",
+                  "    const sent = JSON.parse(sentBody);",
+                  "    const parsed = (sent && sent.params && sent.params.arguments) || sent || {};",
                   "    const many = Array.isArray(parsed.knowledgeBaseIds) ? parsed.knowledgeBaseIds : [];",
                   "    currentKb = many.length === 1 ? many[0] : (parsed.knowledgeBaseId || '');",
                   "} catch (e) {",
@@ -675,7 +677,8 @@
                   "let producedFor = '';",
                   "const sentBody = pm.variables.replaceIn(pm.request.body?.raw || '');",
                   "try {",
-                  "    const parsed = JSON.parse(sentBody);",
+                  "    const sent = JSON.parse(sentBody);",
+                  "    const parsed = (sent && sent.params && sent.params.arguments) || sent || {};",
                   "    const many = Array.isArray(parsed.knowledgeBaseIds) ? parsed.knowledgeBaseIds : [];",
                   "    producedFor = many.length ? many.join(',') : (parsed.knowledgeBaseId || '');",
                   "} catch (e) {",
@@ -759,7 +762,8 @@
                   "let producedFor = '';",
                   "const sentBody = pm.variables.replaceIn(pm.request.body?.raw || '');",
                   "try {",
-                  "    const parsed = JSON.parse(sentBody);",
+                  "    const sent = JSON.parse(sentBody);",
+                  "    const parsed = (sent && sent.params && sent.params.arguments) || sent || {};",
                   "    const many = Array.isArray(parsed.knowledgeBaseIds) ? parsed.knowledgeBaseIds : [];",
                   "    producedFor = many.length ? many.join(',') : (parsed.knowledgeBaseId || '');",
                   "} catch (e) {",
@@ -882,7 +886,8 @@
                   "let currentKb = '';",
                   "const sentBody = pm.variables.replaceIn(pm.request.body?.raw || '');",
                   "try {",
-                  "    const parsed = JSON.parse(sentBody);",
+                  "    const sent = JSON.parse(sentBody);",
+                  "    const parsed = (sent && sent.params && sent.params.arguments) || sent || {};",
                   "    const many = Array.isArray(parsed.knowledgeBaseIds) ? parsed.knowledgeBaseIds : [];",
                   "    currentKb = many.length === 1 ? many[0] : (parsed.knowledgeBaseId || '');",
                   "} catch (e) {",
@@ -1493,7 +1498,7 @@
                 }
               }
             },
-            "description": "Opens the session. The id comes back in the `mcp-session-id` RESPONSE HEADER, not in the body; the test script stores it in `{{mcpSessionId}}`.\n\n**Refuses to send while `{{mcpSessionId}}` is set.** A second handshake would strand the first session — open server-side until its 30 min TTL, with the collection's only handle to it gone — and five of those exhaust the per-credential cap. Run *7. close the session* first; if that session has already expired, clear the variable by hand.\n\n**Scope:** any ONE of `rag.query`, `kb.read`, `agent.verify`, `agent.write_audit` or `agent.execute_action` — the `/mcp` entry gate, checked on every request before the handshake. A key with none of them answers 403 here rather than inside a `200`.\n\n```sq-test\n{\"scopes\":[\"rag.query\",\"kb.read\",\"agent.verify\",\"agent.write_audit\",\"agent.execute_action\"],\"persists\":null,\"spendsCredits\":false,\"auth\":true,\"internalRead\":false,\"captures\":[\"mcpSessionId\"],\"transport\":\"mcp\"}\n```"
+            "description": "Opens the session. The id comes back in the `mcp-session-id` RESPONSE HEADER, not in the body; the test script stores it in `{{mcpSessionId}}`.\n\n**Refuses to send while `{{mcpSessionId}}` is set.** A second handshake would strand the first session — open server-side until its 30 min TTL, with the collection's only handle to it gone — and five of those exhaust the per-credential cap. Run *17. close the session* first; if that session has already expired, clear the variable by hand.\n\n**Scope:** any ONE of `rag.query`, `kb.read`, `agent.verify`, `agent.write_audit` or `agent.execute_action` — the `/mcp` entry gate, checked on every request before the handshake. A key with none of them answers 403 here rather than inside a `200`.\n\n```sq-test\n{\"scopes\":[\"rag.query\",\"kb.read\",\"agent.verify\",\"agent.write_audit\",\"agent.execute_action\"],\"entryGateAnyOf\":null,\"persists\":null,\"spendsCredits\":false,\"auth\":true,\"internalRead\":false,\"captures\":[\"mcpSessionId\"],\"transport\":\"mcp\"}\n```"
           },
           "event": [
             {
@@ -1506,7 +1511,7 @@
                   "    if (pm.execution && typeof pm.execution.skipRequest === 'function') {",
                   "        pm.execution.skipRequest();",
                   "    }",
-                  "    throw new Error('{{mcpSessionId}} is already set — run 7 to close that session first, or clear the variable if it has already expired');",
+                  "    throw new Error('{{mcpSessionId}} is already set — run 17. close the session first, or clear the variable if it has already expired');",
                   "}"
                 ]
               }
@@ -1614,7 +1619,7 @@
                 }
               }
             },
-            "description": "Completes the handshake. A notification, so it carries no `id` and returns no result.\n\n**Scope:** any ONE of `rag.query`, `kb.read`, `agent.verify`, `agent.write_audit` or `agent.execute_action` — the `/mcp` entry gate, checked on every request before the handshake. A key with none of them answers 403 here rather than inside a `200`.\n\n```sq-test\n{\"scopes\":[\"rag.query\",\"kb.read\",\"agent.verify\",\"agent.write_audit\",\"agent.execute_action\"],\"persists\":null,\"spendsCredits\":false,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
+            "description": "Completes the handshake. A notification, so it carries no `id` and returns no result.\n\n**Scope:** any ONE of `rag.query`, `kb.read`, `agent.verify`, `agent.write_audit` or `agent.execute_action` — the `/mcp` entry gate, checked on every request before the handshake. A key with none of them answers 403 here rather than inside a `200`.\n\n```sq-test\n{\"scopes\":[\"rag.query\",\"kb.read\",\"agent.verify\",\"agent.write_audit\",\"agent.execute_action\"],\"entryGateAnyOf\":null,\"persists\":null,\"spendsCredits\":false,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
           },
           "event": [
             {
@@ -1691,7 +1696,7 @@
                 }
               }
             },
-            "description": "The tool catalogue. It is NOT filtered by the credential's scopes: every tool is registered and only `execute_action` is conditionally withheld, so a tool appearing here does not mean this key can call it. The handlers reject a missing scope at invocation time.\n\n**Scope:** any ONE of `rag.query`, `kb.read`, `agent.verify`, `agent.write_audit` or `agent.execute_action` — the `/mcp` entry gate, checked on every request before the handshake. A key with none of them answers 403 here rather than inside a `200`.\n\n```sq-test\n{\"scopes\":[\"rag.query\",\"kb.read\",\"agent.verify\",\"agent.write_audit\",\"agent.execute_action\"],\"persists\":null,\"spendsCredits\":false,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
+            "description": "The tool catalogue. It is NOT filtered by the credential's scopes: every tool is registered and only `execute_action` is conditionally withheld, so a tool appearing here does not mean this key can call it. The handlers reject a missing scope at invocation time.\n\n**Scope:** any ONE of `rag.query`, `kb.read`, `agent.verify`, `agent.write_audit` or `agent.execute_action` — the `/mcp` entry gate, checked on every request before the handshake. A key with none of them answers 403 here rather than inside a `200`.\n\n```sq-test\n{\"scopes\":[\"rag.query\",\"kb.read\",\"agent.verify\",\"agent.write_audit\",\"agent.execute_action\"],\"entryGateAnyOf\":null,\"persists\":null,\"spendsCredits\":false,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
           },
           "event": [
             {
@@ -1775,7 +1780,7 @@
                 }
               }
             },
-            "description": "Start here: it is how an agent discovers `kbId`.\n\n**Scope:** `rag.query` or `kb.read` — any ONE of them is enough. A key without it still completes `initialize`; the refusal arrives here, inside a `200`, as `result.isError`.\n\n```sq-test\n{\"scopes\":[\"rag.query\",\"kb.read\"],\"persists\":null,\"spendsCredits\":true,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
+            "description": "Start here: it is how an agent discovers `kbId`.\n\n**Scope:** `rag.query` or `kb.read` — any ONE of them is enough. A key without it still completes `initialize`; the refusal arrives here, inside a `200`, as `result.isError`.\n\n```sq-test\n{\"scopes\":[\"rag.query\",\"kb.read\"],\"entryGateAnyOf\":null,\"persists\":null,\"spendsCredits\":true,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
           },
           "event": [
             {
@@ -1859,7 +1864,7 @@
                 }
               }
             },
-            "description": "A grounded answer with sources.\n\n`mode` accepts fast / standard / precise. Asking for `precise` over MCP degrades to `standard` — a machine credential has a closed audience scope, which is exactly the case the graph lane declines — and the response says so honestly in `fallbackReason`.\n\n**Scope:** `rag.query` or `kb.read` — any ONE of them is enough. A key without it still completes `initialize`; the refusal arrives here, inside a `200`, as `result.isError`.\n\n```sq-test\n{\"scopes\":[\"rag.query\",\"kb.read\"],\"persists\":null,\"spendsCredits\":true,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
+            "description": "A grounded answer with sources.\n\n`mode` accepts fast / standard / precise. Asking for `precise` over MCP degrades to `standard` — a machine credential has a closed audience scope, which is exactly the case the graph lane declines — and the response says so honestly in `fallbackReason`.\n\n**Scope:** `rag.query` or `kb.read` — any ONE of them is enough. A key without it still completes `initialize`; the refusal arrives here, inside a `200`, as `result.isError`.\n\n```sq-test\n{\"scopes\":[\"rag.query\",\"kb.read\"],\"entryGateAnyOf\":null,\"persists\":null,\"spendsCredits\":true,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
           },
           "event": [
             {
@@ -1943,7 +1948,7 @@
                 }
               }
             },
-            "description": "Verifies a claim against the KB, the same lanes as the REST `/agent/verify`.\n\n**Scope:** `agent.verify` or `rag.query` — any ONE of them is enough. A key without it still completes `initialize`; the refusal arrives here, inside a `200`, as `result.isError`.\n\n```sq-test\n{\"scopes\":[\"agent.verify\",\"rag.query\"],\"persists\":null,\"spendsCredits\":true,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
+            "description": "Verifies a claim against the KB, the same lanes as the REST `/agent/verify`. With the API key this collection sends, the verdict is not stored; an OAuth client calling the same tool does store one.\n\n**Scope:** `agent.verify` or `rag.query` — any ONE of them is enough. A key without it still completes `initialize`; the refusal arrives here, inside a `200`, as `result.isError`.\n\n```sq-test\n{\"scopes\":[\"agent.verify\",\"rag.query\"],\"entryGateAnyOf\":null,\"persists\":null,\"spendsCredits\":true,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
           },
           "event": [
             {
@@ -1995,7 +2000,975 @@
           "response": []
         },
         {
-          "name": "7. close the session (DELETE)",
+          "name": "7. tools/call — search_articles",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "mcp-session-id",
+                "value": "{{mcpSessionId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mcpUrl}}",
+              "host": [
+                "{{mcpUrl}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 6,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"search_articles\",\n    \"arguments\": {\n      \"knowledgeBaseId\": \"{{kbId}}\",\n      \"query\": \"{{query}}\",\n      \"limit\": 5\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Article matches with their ids, for when you want to read the sources yourself rather than have the KB answer. Only published articles come back.\n\n**Scope:** `rag.query` or `kb.read` — any ONE of them is enough. A key without it still completes `initialize`; the refusal arrives here, inside a `200`, as `result.isError`.\n\n```sq-test\n{\"scopes\":[\"rag.query\",\"kb.read\"],\"entryGateAnyOf\":null,\"persists\":null,\"spendsCredits\":true,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 2xx', function () {",
+                  "    pm.expect(pm.response.code, pm.response.text()).to.be.within(200, 299);",
+                  "});",
+                  "",
+                  "const raw = pm.response.text();",
+                  "// Unwrap SSE framing when present; a plain JSON body passes through.",
+                  "// NOTE the escaped \\n: this string is JavaScript being GENERATED, so an",
+                  "// unescaped one would put a real newline inside the emitted string literal",
+                  "// and every MCP test would fail to parse.",
+                  "const frames = raw.split('\\n').filter((l) => l.startsWith('data:'));",
+                  "// The LAST frame, not all of them concatenated: a stream can carry a",
+                  "// notification before the response, and gluing two JSON documents",
+                  "// together parses as neither.",
+                  "const payload = (frames.length ? frames[frames.length - 1].slice(5) : raw).trim();",
+                  "",
+                  "// This request carries an `id`, so a body is REQUIRED.",
+                  "pm.test('a response body came back', function () {",
+                  "    pm.expect(payload, 'empty body for a request that carries an id').to.not.equal('');",
+                  "});",
+                  "",
+                  "if (payload !== '') {",
+                  "    const body = JSON.parse(payload);",
+                  "    pm.test('no JSON-RPC error', function () {",
+                  "        pm.expect(body.error, JSON.stringify(body.error)).to.be.undefined;",
+                  "    });",
+                  "    pm.test('the response answers THIS request', function () {",
+                  "        pm.expect(body.id, 'expected id 6, got ' + JSON.stringify(body.id) + ' — this is not the response to this request').to.eql(6);",
+                  "    });",
+                  "    pm.test('a result member came back', function () {",
+                  "        pm.expect(Object.prototype.hasOwnProperty.call(body, 'result'), 'no `result` and no `error` — a JSON-RPC response must carry one').to.equal(true);",
+                  "    });",
+                  "    pm.test('the tool itself did not fail', function () {",
+                  "        const result = body.result || {};",
+                  "        const text = (result.content || []).map((c) => c.text).join(' ');",
+                  "        pm.expect(result.isError, text).to.not.equal(true);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "8. tools/call — get_article",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "mcp-session-id",
+                "value": "{{mcpSessionId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mcpUrl}}",
+              "host": [
+                "{{mcpUrl}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 7,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"get_article\",\n    \"arguments\": {\n      \"knowledgeBaseId\": \"{{kbId}}\",\n      \"articleId\": \"{{articleId}}\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "The full text of one article — the fetch half of `search_articles`. `articleSlug` works instead of `articleId`.\n\n**Reads `{{articleId}}` from *Knowledge Bases → List / search articles*** and refuses to send without a fresh one captured against the same `kbId`.\n\n**Scope:** `rag.query` or `kb.read` — any ONE of them is enough. A key without it still completes `initialize`; the refusal arrives here, inside a `200`, as `result.isError`.\n\n```sq-test\n{\"scopes\":[\"rag.query\",\"kb.read\"],\"entryGateAnyOf\":null,\"persists\":null,\"spendsCredits\":true,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const value = pm.collectionVariables.get('articleId');",
+                  "const capturedAt = Number(pm.collectionVariables.get('articleIdAt') || 0);",
+                  "const stale = capturedAt > 0 && Date.now() - capturedAt > 600000;",
+                  "const capturedKb = pm.collectionVariables.get('articleIdKb') || '';",
+                  "let currentKb = '';",
+                  "const sentBody = pm.variables.replaceIn(pm.request.body?.raw || '');",
+                  "try {",
+                  "    const sent = JSON.parse(sentBody);",
+                  "    const parsed = (sent && sent.params && sent.params.arguments) || sent || {};",
+                  "    const many = Array.isArray(parsed.knowledgeBaseIds) ? parsed.knowledgeBaseIds : [];",
+                  "    currentKb = many.length === 1 ? many[0] : (parsed.knowledgeBaseId || '');",
+                  "} catch (e) {",
+                  "    currentKb = '';",
+                  "}",
+                  "if (!currentKb) {",
+                  "    // A GET, or a body without one. The URL path carries it there — and it",
+                  "    // is a template too, for the same reason.",
+                  "    const sentUrl = pm.variables.replaceIn(String(pm.request.url));",
+                  "    const m = sentUrl.match(/knowledge-bases\\/([^/?]+)/);",
+                  "    currentKb = m ? m[1] : (pm.variables.get('kbId') || '');",
+                  "}",
+                  "const producedForKbs = capturedKb ? capturedKb.split(',') : [];",
+                  "const wrongKb = value && producedForKbs.length && currentKb && producedForKbs.indexOf(currentKb) === -1;",
+                  "if (wrongKb) {",
+                  "    // A THIRD way the value can be wrong, and the quietest: it is fresh,",
+                  "    // it was written by the right request, and it belongs to another KB.",
+                  "    // The handler writes the row under the body's `knowledgeBaseId`",
+                  "    // without checking the pairing, so this succeeds and lands a rating",
+                  "    // in an analytics dashboard the retrieval never touched.",
+                  "    if (pm.execution && typeof pm.execution.skipRequest === 'function') {",
+                  "        pm.execution.skipRequest();",
+                  "    }",
+                  "    throw new Error('{{articleId}} was captured against ' + capturedKb + ', but {{kbId}} is now ' + currentKb + ' — re-run the request that produces it');",
+                  "}",
+                  "if (stale) {",
+                  "    // Not the same defect as an empty value, so not the same message: the",
+                  "    // variable IS set, and sending would file this against a retrieval from",
+                  "    // a previous sitting.",
+                  "    if (pm.execution && typeof pm.execution.skipRequest === 'function') {",
+                  "        pm.execution.skipRequest();",
+                  "    }",
+                  "    throw new Error('{{articleId}} was captured more than 10 minutes ago — re-run the request that produces it');",
+                  "}",
+                  "if (!value) {",
+                  "    // `skipRequest` is the documented way to NOT SEND. Throwing only",
+                  "    // fails script evaluation, which the runtime does not have to treat",
+                  "    // as a skip — so on its own it left the request able to go out, which",
+                  "    // is the whole thing this guard exists to prevent.",
+                  "    if (pm.execution && typeof pm.execution.skipRequest === 'function') {",
+                  "        pm.execution.skipRequest();",
+                  "    }",
+                  "    // And the throw stays, as the reason AND as the fallback on a runtime",
+                  "    // old enough not to have `skipRequest`, where aborting the script was",
+                  "    // the only lever there was.",
+                  "    throw new Error('{{articleId}} is empty — run Knowledge Bases → List / search articles first (it captures the id this tool reads) and check it returned something. Over MCP an empty or foreign id fails inside a 200 as result.isError, not as a 404.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 2xx', function () {",
+                  "    pm.expect(pm.response.code, pm.response.text()).to.be.within(200, 299);",
+                  "});",
+                  "",
+                  "const raw = pm.response.text();",
+                  "// Unwrap SSE framing when present; a plain JSON body passes through.",
+                  "// NOTE the escaped \\n: this string is JavaScript being GENERATED, so an",
+                  "// unescaped one would put a real newline inside the emitted string literal",
+                  "// and every MCP test would fail to parse.",
+                  "const frames = raw.split('\\n').filter((l) => l.startsWith('data:'));",
+                  "// The LAST frame, not all of them concatenated: a stream can carry a",
+                  "// notification before the response, and gluing two JSON documents",
+                  "// together parses as neither.",
+                  "const payload = (frames.length ? frames[frames.length - 1].slice(5) : raw).trim();",
+                  "",
+                  "// This request carries an `id`, so a body is REQUIRED.",
+                  "pm.test('a response body came back', function () {",
+                  "    pm.expect(payload, 'empty body for a request that carries an id').to.not.equal('');",
+                  "});",
+                  "",
+                  "if (payload !== '') {",
+                  "    const body = JSON.parse(payload);",
+                  "    pm.test('no JSON-RPC error', function () {",
+                  "        pm.expect(body.error, JSON.stringify(body.error)).to.be.undefined;",
+                  "    });",
+                  "    pm.test('the response answers THIS request', function () {",
+                  "        pm.expect(body.id, 'expected id 7, got ' + JSON.stringify(body.id) + ' — this is not the response to this request').to.eql(7);",
+                  "    });",
+                  "    pm.test('a result member came back', function () {",
+                  "        pm.expect(Object.prototype.hasOwnProperty.call(body, 'result'), 'no `result` and no `error` — a JSON-RPC response must carry one').to.equal(true);",
+                  "    });",
+                  "    pm.test('the tool itself did not fail', function () {",
+                  "        const result = body.result || {};",
+                  "        const text = (result.content || []).map((c) => c.text).join(' ');",
+                  "        pm.expect(result.isError, text).to.not.equal(true);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "9. tools/call — list_categories",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "mcp-session-id",
+                "value": "{{mcpSessionId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mcpUrl}}",
+              "host": [
+                "{{mcpUrl}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 8,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"list_categories\",\n    \"arguments\": {\n      \"knowledgeBaseId\": \"{{kbId}}\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "The KB's categories, with their hierarchy.\n\n**Scope:** `rag.query` or `kb.read` — any ONE of them is enough. A key without it still completes `initialize`; the refusal arrives here, inside a `200`, as `result.isError`.\n\n```sq-test\n{\"scopes\":[\"rag.query\",\"kb.read\"],\"entryGateAnyOf\":null,\"persists\":null,\"spendsCredits\":true,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 2xx', function () {",
+                  "    pm.expect(pm.response.code, pm.response.text()).to.be.within(200, 299);",
+                  "});",
+                  "",
+                  "const raw = pm.response.text();",
+                  "// Unwrap SSE framing when present; a plain JSON body passes through.",
+                  "// NOTE the escaped \\n: this string is JavaScript being GENERATED, so an",
+                  "// unescaped one would put a real newline inside the emitted string literal",
+                  "// and every MCP test would fail to parse.",
+                  "const frames = raw.split('\\n').filter((l) => l.startsWith('data:'));",
+                  "// The LAST frame, not all of them concatenated: a stream can carry a",
+                  "// notification before the response, and gluing two JSON documents",
+                  "// together parses as neither.",
+                  "const payload = (frames.length ? frames[frames.length - 1].slice(5) : raw).trim();",
+                  "",
+                  "// This request carries an `id`, so a body is REQUIRED.",
+                  "pm.test('a response body came back', function () {",
+                  "    pm.expect(payload, 'empty body for a request that carries an id').to.not.equal('');",
+                  "});",
+                  "",
+                  "if (payload !== '') {",
+                  "    const body = JSON.parse(payload);",
+                  "    pm.test('no JSON-RPC error', function () {",
+                  "        pm.expect(body.error, JSON.stringify(body.error)).to.be.undefined;",
+                  "    });",
+                  "    pm.test('the response answers THIS request', function () {",
+                  "        pm.expect(body.id, 'expected id 8, got ' + JSON.stringify(body.id) + ' — this is not the response to this request').to.eql(8);",
+                  "    });",
+                  "    pm.test('a result member came back', function () {",
+                  "        pm.expect(Object.prototype.hasOwnProperty.call(body, 'result'), 'no `result` and no `error` — a JSON-RPC response must carry one').to.equal(true);",
+                  "    });",
+                  "    pm.test('the tool itself did not fail', function () {",
+                  "        const result = body.result || {};",
+                  "        const text = (result.content || []).map((c) => c.text).join(' ');",
+                  "        pm.expect(result.isError, text).to.not.equal(true);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "10. tools/call — check_freshness",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "mcp-session-id",
+                "value": "{{mcpSessionId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mcpUrl}}",
+              "host": [
+                "{{mcpUrl}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 9,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"check_freshness\",\n    \"arguments\": {\n      \"knowledgeBaseId\": \"{{kbId}}\",\n      \"articleId\": \"{{articleId}}\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Whether one article is still current: expiry, scheduled deprecation, critical-update flag and next review date.\n\n**Reads `{{articleId}}` from *Knowledge Bases → List / search articles*** and refuses to send without a fresh one captured against the same `kbId`.\n\n**Scope:** `kb.read`. A key without it still completes `initialize`; the refusal arrives here, inside a `200`, as `result.isError`.\n\n```sq-test\n{\"scopes\":[\"kb.read\"],\"entryGateAnyOf\":null,\"persists\":null,\"spendsCredits\":false,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const value = pm.collectionVariables.get('articleId');",
+                  "const capturedAt = Number(pm.collectionVariables.get('articleIdAt') || 0);",
+                  "const stale = capturedAt > 0 && Date.now() - capturedAt > 600000;",
+                  "const capturedKb = pm.collectionVariables.get('articleIdKb') || '';",
+                  "let currentKb = '';",
+                  "const sentBody = pm.variables.replaceIn(pm.request.body?.raw || '');",
+                  "try {",
+                  "    const sent = JSON.parse(sentBody);",
+                  "    const parsed = (sent && sent.params && sent.params.arguments) || sent || {};",
+                  "    const many = Array.isArray(parsed.knowledgeBaseIds) ? parsed.knowledgeBaseIds : [];",
+                  "    currentKb = many.length === 1 ? many[0] : (parsed.knowledgeBaseId || '');",
+                  "} catch (e) {",
+                  "    currentKb = '';",
+                  "}",
+                  "if (!currentKb) {",
+                  "    // A GET, or a body without one. The URL path carries it there — and it",
+                  "    // is a template too, for the same reason.",
+                  "    const sentUrl = pm.variables.replaceIn(String(pm.request.url));",
+                  "    const m = sentUrl.match(/knowledge-bases\\/([^/?]+)/);",
+                  "    currentKb = m ? m[1] : (pm.variables.get('kbId') || '');",
+                  "}",
+                  "const producedForKbs = capturedKb ? capturedKb.split(',') : [];",
+                  "const wrongKb = value && producedForKbs.length && currentKb && producedForKbs.indexOf(currentKb) === -1;",
+                  "if (wrongKb) {",
+                  "    // A THIRD way the value can be wrong, and the quietest: it is fresh,",
+                  "    // it was written by the right request, and it belongs to another KB.",
+                  "    // The handler writes the row under the body's `knowledgeBaseId`",
+                  "    // without checking the pairing, so this succeeds and lands a rating",
+                  "    // in an analytics dashboard the retrieval never touched.",
+                  "    if (pm.execution && typeof pm.execution.skipRequest === 'function') {",
+                  "        pm.execution.skipRequest();",
+                  "    }",
+                  "    throw new Error('{{articleId}} was captured against ' + capturedKb + ', but {{kbId}} is now ' + currentKb + ' — re-run the request that produces it');",
+                  "}",
+                  "if (stale) {",
+                  "    // Not the same defect as an empty value, so not the same message: the",
+                  "    // variable IS set, and sending would file this against a retrieval from",
+                  "    // a previous sitting.",
+                  "    if (pm.execution && typeof pm.execution.skipRequest === 'function') {",
+                  "        pm.execution.skipRequest();",
+                  "    }",
+                  "    throw new Error('{{articleId}} was captured more than 10 minutes ago — re-run the request that produces it');",
+                  "}",
+                  "if (!value) {",
+                  "    // `skipRequest` is the documented way to NOT SEND. Throwing only",
+                  "    // fails script evaluation, which the runtime does not have to treat",
+                  "    // as a skip — so on its own it left the request able to go out, which",
+                  "    // is the whole thing this guard exists to prevent.",
+                  "    if (pm.execution && typeof pm.execution.skipRequest === 'function') {",
+                  "        pm.execution.skipRequest();",
+                  "    }",
+                  "    // And the throw stays, as the reason AND as the fallback on a runtime",
+                  "    // old enough not to have `skipRequest`, where aborting the script was",
+                  "    // the only lever there was.",
+                  "    throw new Error('{{articleId}} is empty — run Knowledge Bases → List / search articles first (it captures the id this tool reads) and check it returned something. Over MCP an empty or foreign id fails inside a 200 as result.isError, not as a 404.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 2xx', function () {",
+                  "    pm.expect(pm.response.code, pm.response.text()).to.be.within(200, 299);",
+                  "});",
+                  "",
+                  "const raw = pm.response.text();",
+                  "// Unwrap SSE framing when present; a plain JSON body passes through.",
+                  "// NOTE the escaped \\n: this string is JavaScript being GENERATED, so an",
+                  "// unescaped one would put a real newline inside the emitted string literal",
+                  "// and every MCP test would fail to parse.",
+                  "const frames = raw.split('\\n').filter((l) => l.startsWith('data:'));",
+                  "// The LAST frame, not all of them concatenated: a stream can carry a",
+                  "// notification before the response, and gluing two JSON documents",
+                  "// together parses as neither.",
+                  "const payload = (frames.length ? frames[frames.length - 1].slice(5) : raw).trim();",
+                  "",
+                  "// This request carries an `id`, so a body is REQUIRED.",
+                  "pm.test('a response body came back', function () {",
+                  "    pm.expect(payload, 'empty body for a request that carries an id').to.not.equal('');",
+                  "});",
+                  "",
+                  "if (payload !== '') {",
+                  "    const body = JSON.parse(payload);",
+                  "    pm.test('no JSON-RPC error', function () {",
+                  "        pm.expect(body.error, JSON.stringify(body.error)).to.be.undefined;",
+                  "    });",
+                  "    pm.test('the response answers THIS request', function () {",
+                  "        pm.expect(body.id, 'expected id 9, got ' + JSON.stringify(body.id) + ' — this is not the response to this request').to.eql(9);",
+                  "    });",
+                  "    pm.test('a result member came back', function () {",
+                  "        pm.expect(Object.prototype.hasOwnProperty.call(body, 'result'), 'no `result` and no `error` — a JSON-RPC response must carry one').to.equal(true);",
+                  "    });",
+                  "    pm.test('the tool itself did not fail', function () {",
+                  "        const result = body.result || {};",
+                  "        const text = (result.content || []).map((c) => c.text).join(' ');",
+                  "        pm.expect(result.isError, text).to.not.equal(true);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "11. tools/call — get_canonical_answer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "mcp-session-id",
+                "value": "{{mcpSessionId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mcpUrl}}",
+              "host": [
+                "{{mcpUrl}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 10,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"get_canonical_answer\",\n    \"arguments\": {\n      \"knowledgeBaseId\": \"{{kbId}}\",\n      \"question\": \"{{query}}\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "The KB's official answer to a question. When the organization approved one for it, that text comes back verbatim with a `canonical` object; otherwise it is a grounded answer with sources.\n\n**Scope:** `rag.query`. A key without it still completes `initialize`; the refusal arrives here, inside a `200`, as `result.isError`.\n\n```sq-test\n{\"scopes\":[\"rag.query\"],\"entryGateAnyOf\":null,\"persists\":null,\"spendsCredits\":true,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 2xx', function () {",
+                  "    pm.expect(pm.response.code, pm.response.text()).to.be.within(200, 299);",
+                  "});",
+                  "",
+                  "const raw = pm.response.text();",
+                  "// Unwrap SSE framing when present; a plain JSON body passes through.",
+                  "// NOTE the escaped \\n: this string is JavaScript being GENERATED, so an",
+                  "// unescaped one would put a real newline inside the emitted string literal",
+                  "// and every MCP test would fail to parse.",
+                  "const frames = raw.split('\\n').filter((l) => l.startsWith('data:'));",
+                  "// The LAST frame, not all of them concatenated: a stream can carry a",
+                  "// notification before the response, and gluing two JSON documents",
+                  "// together parses as neither.",
+                  "const payload = (frames.length ? frames[frames.length - 1].slice(5) : raw).trim();",
+                  "",
+                  "// This request carries an `id`, so a body is REQUIRED.",
+                  "pm.test('a response body came back', function () {",
+                  "    pm.expect(payload, 'empty body for a request that carries an id').to.not.equal('');",
+                  "});",
+                  "",
+                  "if (payload !== '') {",
+                  "    const body = JSON.parse(payload);",
+                  "    pm.test('no JSON-RPC error', function () {",
+                  "        pm.expect(body.error, JSON.stringify(body.error)).to.be.undefined;",
+                  "    });",
+                  "    pm.test('the response answers THIS request', function () {",
+                  "        pm.expect(body.id, 'expected id 10, got ' + JSON.stringify(body.id) + ' — this is not the response to this request').to.eql(10);",
+                  "    });",
+                  "    pm.test('a result member came back', function () {",
+                  "        pm.expect(Object.prototype.hasOwnProperty.call(body, 'result'), 'no `result` and no `error` — a JSON-RPC response must carry one').to.equal(true);",
+                  "    });",
+                  "    pm.test('the tool itself did not fail', function () {",
+                  "        const result = body.result || {};",
+                  "        const text = (result.content || []).map((c) => c.text).join(' ');",
+                  "        pm.expect(result.isError, text).to.not.equal(true);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "12. tools/call — get_workspace_glossary",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "mcp-session-id",
+                "value": "{{mcpSessionId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mcpUrl}}",
+              "host": [
+                "{{mcpUrl}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 11,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"get_workspace_glossary\",\n    \"arguments\": {\n      \"knowledgeBaseId\": \"{{kbId}}\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "The KB's curated terminology — synonym groups and acronym expansions. Drop `knowledgeBaseId` for every KB the key can read; `language` narrows it.\n\n**Scope:** `rag.query` or `kb.read` — any ONE of them is enough. A key without it still completes `initialize`; the refusal arrives here, inside a `200`, as `result.isError`.\n\n```sq-test\n{\"scopes\":[\"rag.query\",\"kb.read\"],\"entryGateAnyOf\":null,\"persists\":null,\"spendsCredits\":false,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 2xx', function () {",
+                  "    pm.expect(pm.response.code, pm.response.text()).to.be.within(200, 299);",
+                  "});",
+                  "",
+                  "const raw = pm.response.text();",
+                  "// Unwrap SSE framing when present; a plain JSON body passes through.",
+                  "// NOTE the escaped \\n: this string is JavaScript being GENERATED, so an",
+                  "// unescaped one would put a real newline inside the emitted string literal",
+                  "// and every MCP test would fail to parse.",
+                  "const frames = raw.split('\\n').filter((l) => l.startsWith('data:'));",
+                  "// The LAST frame, not all of them concatenated: a stream can carry a",
+                  "// notification before the response, and gluing two JSON documents",
+                  "// together parses as neither.",
+                  "const payload = (frames.length ? frames[frames.length - 1].slice(5) : raw).trim();",
+                  "",
+                  "// This request carries an `id`, so a body is REQUIRED.",
+                  "pm.test('a response body came back', function () {",
+                  "    pm.expect(payload, 'empty body for a request that carries an id').to.not.equal('');",
+                  "});",
+                  "",
+                  "if (payload !== '') {",
+                  "    const body = JSON.parse(payload);",
+                  "    pm.test('no JSON-RPC error', function () {",
+                  "        pm.expect(body.error, JSON.stringify(body.error)).to.be.undefined;",
+                  "    });",
+                  "    pm.test('the response answers THIS request', function () {",
+                  "        pm.expect(body.id, 'expected id 11, got ' + JSON.stringify(body.id) + ' — this is not the response to this request').to.eql(11);",
+                  "    });",
+                  "    pm.test('a result member came back', function () {",
+                  "        pm.expect(Object.prototype.hasOwnProperty.call(body, 'result'), 'no `result` and no `error` — a JSON-RPC response must carry one').to.equal(true);",
+                  "    });",
+                  "    pm.test('the tool itself did not fail', function () {",
+                  "        const result = body.result || {};",
+                  "        const text = (result.content || []).map((c) => c.text).join(' ');",
+                  "        pm.expect(result.isError, text).to.not.equal(true);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "13. tools/call — get_workspace_context",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "mcp-session-id",
+                "value": "{{mcpSessionId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mcpUrl}}",
+              "host": [
+                "{{mcpUrl}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 12,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"get_workspace_context\",\n    \"arguments\": {\n      \"knowledgeBaseId\": \"{{kbId}}\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "The workspace's name, timezone, languages, the KBs the key can reach and the category tree of `knowledgeBaseId`.\n\n**Scope:** `rag.query` or `kb.read` — any ONE of them is enough. A key without it still completes `initialize`; the refusal arrives here, inside a `200`, as `result.isError`.\n\n```sq-test\n{\"scopes\":[\"rag.query\",\"kb.read\"],\"entryGateAnyOf\":null,\"persists\":null,\"spendsCredits\":false,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 2xx', function () {",
+                  "    pm.expect(pm.response.code, pm.response.text()).to.be.within(200, 299);",
+                  "});",
+                  "",
+                  "const raw = pm.response.text();",
+                  "// Unwrap SSE framing when present; a plain JSON body passes through.",
+                  "// NOTE the escaped \\n: this string is JavaScript being GENERATED, so an",
+                  "// unescaped one would put a real newline inside the emitted string literal",
+                  "// and every MCP test would fail to parse.",
+                  "const frames = raw.split('\\n').filter((l) => l.startsWith('data:'));",
+                  "// The LAST frame, not all of them concatenated: a stream can carry a",
+                  "// notification before the response, and gluing two JSON documents",
+                  "// together parses as neither.",
+                  "const payload = (frames.length ? frames[frames.length - 1].slice(5) : raw).trim();",
+                  "",
+                  "// This request carries an `id`, so a body is REQUIRED.",
+                  "pm.test('a response body came back', function () {",
+                  "    pm.expect(payload, 'empty body for a request that carries an id').to.not.equal('');",
+                  "});",
+                  "",
+                  "if (payload !== '') {",
+                  "    const body = JSON.parse(payload);",
+                  "    pm.test('no JSON-RPC error', function () {",
+                  "        pm.expect(body.error, JSON.stringify(body.error)).to.be.undefined;",
+                  "    });",
+                  "    pm.test('the response answers THIS request', function () {",
+                  "        pm.expect(body.id, 'expected id 12, got ' + JSON.stringify(body.id) + ' — this is not the response to this request').to.eql(12);",
+                  "    });",
+                  "    pm.test('a result member came back', function () {",
+                  "        pm.expect(Object.prototype.hasOwnProperty.call(body, 'result'), 'no `result` and no `error` — a JSON-RPC response must carry one').to.equal(true);",
+                  "    });",
+                  "    pm.test('the tool itself did not fail', function () {",
+                  "        const result = body.result || {};",
+                  "        const text = (result.content || []).map((c) => c.text).join(' ');",
+                  "        pm.expect(result.isError, text).to.not.equal(true);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "14. tools/call — get_user_preferences",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "mcp-session-id",
+                "value": "{{mcpSessionId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mcpUrl}}",
+              "host": [
+                "{{mcpUrl}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 13,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"get_user_preferences\",\n    \"arguments\": {}\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "The operating preferences an agent should honor. For the API key this collection sends, that is the workspace defaults; an OAuth client gets its user's own.\n\n**Scope:** `rag.query` or `kb.read` — any ONE of them is enough. A key without it still completes `initialize`; the refusal arrives here, inside a `200`, as `result.isError`.\n\n```sq-test\n{\"scopes\":[\"rag.query\",\"kb.read\"],\"entryGateAnyOf\":null,\"persists\":null,\"spendsCredits\":false,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 2xx', function () {",
+                  "    pm.expect(pm.response.code, pm.response.text()).to.be.within(200, 299);",
+                  "});",
+                  "",
+                  "const raw = pm.response.text();",
+                  "// Unwrap SSE framing when present; a plain JSON body passes through.",
+                  "// NOTE the escaped \\n: this string is JavaScript being GENERATED, so an",
+                  "// unescaped one would put a real newline inside the emitted string literal",
+                  "// and every MCP test would fail to parse.",
+                  "const frames = raw.split('\\n').filter((l) => l.startsWith('data:'));",
+                  "// The LAST frame, not all of them concatenated: a stream can carry a",
+                  "// notification before the response, and gluing two JSON documents",
+                  "// together parses as neither.",
+                  "const payload = (frames.length ? frames[frames.length - 1].slice(5) : raw).trim();",
+                  "",
+                  "// This request carries an `id`, so a body is REQUIRED.",
+                  "pm.test('a response body came back', function () {",
+                  "    pm.expect(payload, 'empty body for a request that carries an id').to.not.equal('');",
+                  "});",
+                  "",
+                  "if (payload !== '') {",
+                  "    const body = JSON.parse(payload);",
+                  "    pm.test('no JSON-RPC error', function () {",
+                  "        pm.expect(body.error, JSON.stringify(body.error)).to.be.undefined;",
+                  "    });",
+                  "    pm.test('the response answers THIS request', function () {",
+                  "        pm.expect(body.id, 'expected id 13, got ' + JSON.stringify(body.id) + ' — this is not the response to this request').to.eql(13);",
+                  "    });",
+                  "    pm.test('a result member came back', function () {",
+                  "        pm.expect(Object.prototype.hasOwnProperty.call(body, 'result'), 'no `result` and no `error` — a JSON-RPC response must carry one').to.equal(true);",
+                  "    });",
+                  "    pm.test('the tool itself did not fail', function () {",
+                  "        const result = body.result || {};",
+                  "        const text = (result.content || []).map((c) => c.text).join(' ');",
+                  "        pm.expect(result.isError, text).to.not.equal(true);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "15. tools/call — record_decision",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "mcp-session-id",
+                "value": "{{mcpSessionId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mcpUrl}}",
+              "host": [
+                "{{mcpUrl}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 14,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"record_decision\",\n    \"arguments\": {\n      \"decision\": \"sent\",\n      \"knowledgeBaseId\": \"{{kbId}}\",\n      \"claimText\": \"{{claim}}\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Records what the agent did with an answer — here `sent`, the decision with the least consequence (`escalated` opens an escalation).\n\n**Writes.** Every call appends a row to the workspace's audit trail, and the audit trail cannot be edited or emptied.\n\n**Scope:** `agent.write_audit`. A key without it still completes `initialize`; the refusal arrives here, inside a `200`, as `result.isError`.\n\n```sq-test\n{\"scopes\":[\"agent.write_audit\"],\"entryGateAnyOf\":null,\"persists\":\"a decision row in the workspace's governance audit trail\",\"spendsCredits\":false,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 2xx', function () {",
+                  "    pm.expect(pm.response.code, pm.response.text()).to.be.within(200, 299);",
+                  "});",
+                  "",
+                  "const raw = pm.response.text();",
+                  "// Unwrap SSE framing when present; a plain JSON body passes through.",
+                  "// NOTE the escaped \\n: this string is JavaScript being GENERATED, so an",
+                  "// unescaped one would put a real newline inside the emitted string literal",
+                  "// and every MCP test would fail to parse.",
+                  "const frames = raw.split('\\n').filter((l) => l.startsWith('data:'));",
+                  "// The LAST frame, not all of them concatenated: a stream can carry a",
+                  "// notification before the response, and gluing two JSON documents",
+                  "// together parses as neither.",
+                  "const payload = (frames.length ? frames[frames.length - 1].slice(5) : raw).trim();",
+                  "",
+                  "// This request carries an `id`, so a body is REQUIRED.",
+                  "pm.test('a response body came back', function () {",
+                  "    pm.expect(payload, 'empty body for a request that carries an id').to.not.equal('');",
+                  "});",
+                  "",
+                  "if (payload !== '') {",
+                  "    const body = JSON.parse(payload);",
+                  "    pm.test('no JSON-RPC error', function () {",
+                  "        pm.expect(body.error, JSON.stringify(body.error)).to.be.undefined;",
+                  "    });",
+                  "    pm.test('the response answers THIS request', function () {",
+                  "        pm.expect(body.id, 'expected id 14, got ' + JSON.stringify(body.id) + ' — this is not the response to this request').to.eql(14);",
+                  "    });",
+                  "    pm.test('a result member came back', function () {",
+                  "        pm.expect(Object.prototype.hasOwnProperty.call(body, 'result'), 'no `result` and no `error` — a JSON-RPC response must carry one').to.equal(true);",
+                  "    });",
+                  "    pm.test('the tool itself did not fail', function () {",
+                  "        const result = body.result || {};",
+                  "        const text = (result.content || []).map((c) => c.text).join(' ');",
+                  "        pm.expect(result.isError, text).to.not.equal(true);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "16. tools/call — report_gap",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "mcp-session-id",
+                "value": "{{mcpSessionId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mcpUrl}}",
+              "host": [
+                "{{mcpUrl}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 15,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"report_gap\",\n    \"arguments\": {\n      \"knowledgeBaseId\": \"{{kbId}}\",\n      \"gaps\": [\n        {\n          \"query\": \"[Postman test] sample unanswered question — safe to dismiss\",\n          \"context\": \"Sent by the Sequentia Postman collection to exercise report_gap; not a real user question.\",\n          \"priority\": \"low\"\n        }\n      ]\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Reports a question the KB could not answer, so the content team sees it in Gap Suggestions. The example announces itself as a test, at `low` priority; reporting it again only counts another occurrence.\n\n**Writes.** Dismissing the gap is an Admin Studio job.\n\n**Scope:** `gaps.write`. The `/mcp` entry gate does not accept it, so the key ALSO needs any ONE of `rag.query`, `kb.read`, `agent.verify`, `agent.write_audit` or `agent.execute_action`: without one, every request in this folder answers 403; without the tool's own, this one fails inside a `200`, as `result.isError`. The `sq-test` block carries the gate as `entryGateAnyOf`.\n\n```sq-test\n{\"scopes\":[\"gaps.write\"],\"entryGateAnyOf\":[\"rag.query\",\"kb.read\",\"agent.verify\",\"agent.write_audit\",\"agent.execute_action\"],\"persists\":\"a gap in the KB's Gap Suggestions (a repeat run only counts another occurrence), visible to whoever triages them\",\"spendsCredits\":false,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 2xx', function () {",
+                  "    pm.expect(pm.response.code, pm.response.text()).to.be.within(200, 299);",
+                  "});",
+                  "",
+                  "const raw = pm.response.text();",
+                  "// Unwrap SSE framing when present; a plain JSON body passes through.",
+                  "// NOTE the escaped \\n: this string is JavaScript being GENERATED, so an",
+                  "// unescaped one would put a real newline inside the emitted string literal",
+                  "// and every MCP test would fail to parse.",
+                  "const frames = raw.split('\\n').filter((l) => l.startsWith('data:'));",
+                  "// The LAST frame, not all of them concatenated: a stream can carry a",
+                  "// notification before the response, and gluing two JSON documents",
+                  "// together parses as neither.",
+                  "const payload = (frames.length ? frames[frames.length - 1].slice(5) : raw).trim();",
+                  "",
+                  "// This request carries an `id`, so a body is REQUIRED.",
+                  "pm.test('a response body came back', function () {",
+                  "    pm.expect(payload, 'empty body for a request that carries an id').to.not.equal('');",
+                  "});",
+                  "",
+                  "if (payload !== '') {",
+                  "    const body = JSON.parse(payload);",
+                  "    pm.test('no JSON-RPC error', function () {",
+                  "        pm.expect(body.error, JSON.stringify(body.error)).to.be.undefined;",
+                  "    });",
+                  "    pm.test('the response answers THIS request', function () {",
+                  "        pm.expect(body.id, 'expected id 15, got ' + JSON.stringify(body.id) + ' — this is not the response to this request').to.eql(15);",
+                  "    });",
+                  "    pm.test('a result member came back', function () {",
+                  "        pm.expect(Object.prototype.hasOwnProperty.call(body, 'result'), 'no `result` and no `error` — a JSON-RPC response must carry one').to.equal(true);",
+                  "    });",
+                  "    pm.test('the tool itself did not fail', function () {",
+                  "        const result = body.result || {};",
+                  "        const text = (result.content || []).map((c) => c.text).join(' ');",
+                  "        pm.expect(result.isError, text).to.not.equal(true);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "17. close the session (DELETE)",
           "request": {
             "method": "DELETE",
             "header": [
@@ -2018,7 +2991,7 @@
                 "{{mcpUrl}}"
               ]
             },
-            "description": "Releases the session opened by `initialize`. Answers `204` whether or not the id is still live, so it is safe to re-run.\n\nSessions otherwise linger for 30 minutes and a credential is capped at 5 concurrent, so skipping this makes the sixth run of this folder fail with `429` — a session-budget problem that reads like an auth one.\n\nNeeds no entitlement: closing your own session exercises no paid capability, so this works even on a downgraded workspace.\n\n**Scope:** any ONE of `rag.query`, `kb.read`, `agent.verify`, `agent.write_audit` or `agent.execute_action` — the `/mcp` entry gate, checked on every request before the handshake. A key with none of them answers 403 here rather than inside a `200`.\n\n```sq-test\n{\"scopes\":[\"rag.query\",\"kb.read\",\"agent.verify\",\"agent.write_audit\",\"agent.execute_action\"],\"persists\":null,\"spendsCredits\":false,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
+            "description": "Releases the session opened by `initialize`. Answers `204` whether or not the id is still live, so it is safe to re-run.\n\nSessions otherwise linger for 30 minutes and a credential is capped at 5 concurrent, so skipping this makes the sixth run of this folder fail with `429` — a session-budget problem that reads like an auth one.\n\nNeeds no entitlement: closing your own session exercises no paid capability, so this works even on a downgraded workspace.\n\n**Scope:** any ONE of `rag.query`, `kb.read`, `agent.verify`, `agent.write_audit` or `agent.execute_action` — the `/mcp` entry gate, checked on every request before the handshake. A key with none of them answers 403 here rather than inside a `200`.\n\n```sq-test\n{\"scopes\":[\"rag.query\",\"kb.read\",\"agent.verify\",\"agent.write_audit\",\"agent.execute_action\"],\"entryGateAnyOf\":null,\"persists\":null,\"spendsCredits\":false,\"auth\":true,\"internalRead\":false,\"captures\":[],\"transport\":\"mcp\"}\n```"
           },
           "event": [
             {

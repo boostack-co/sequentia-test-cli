@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ApiTransportError } from "./api-client.mjs";
 import { UsageError, buildCommandLine, buscarKb, esUuid, resolveKbIdApi, resolverKbsDeFlags } from "./commands.mjs";
-import { cargarCatalogo } from "./catalog.mjs";
+import { cargarCatalogo, necesitaConfirmacion, variablesNoUsadas } from "./catalog.mjs";
 import { EXIT_TOOL_ERROR, EXIT_TRANSPORT, EXIT_USAGE, describirError } from "./errores.mjs";
 import { McpToolError } from "./mcp-client.mjs";
 
@@ -269,6 +269,39 @@ if (ambiguo) {
   const r = correrCli("api", "run", ambiguo);
   await comprobar(`"${ambiguo}" es ambiguo: sale 2 Y no elige por vos`, [r.status, /coincide con \d+ peticiones/.test(r.stderr)], [EXIT_USAGE, true]);
 }
+
+// --- Un --var que la petición no usa (#71) ---------------------------------
+//
+// `--var query=…` sobre una petición cuyo cuerpo trae la pregunta literal salía
+// con éxito habiendo mandado OTRA pregunta. La petición se DERIVA del catálogo
+// —una que usa kbId pero no `query`—, y el caso "parametrizada" se arma sobre
+// una copia con `{{query}}` en el cuerpo, que es como quedará la colección.
+const conKbSinQuery = porEfecto((e) => !necesitaConfirmacion(e) && e.variables.has("kbId") && !e.variables.has("query"));
+await comprobar("la colección tiene una petición sin efectos que usa kbId y no query", Boolean(conKbSinQuery), true);
+if (conKbSinQuery) {
+  await comprobar("variablesNoUsadas: devuelve solo las que la petición no nombra", () => variablesNoUsadas(conKbSinQuery, { kbId: "x", query: "y" }), ["query"]);
+  const parametrizada = { ...conKbSinQuery, variables: new Set([...conKbSinQuery.variables, "query"]) };
+  await comprobar("variablesNoUsadas: parametrizada con {{query}}, no sobra nada", () => variablesNoUsadas(parametrizada, { kbId: "x", query: "y" }), []);
+
+  // Sin --strict avisa y sigue: falla recién por config, con el aviso en stderr.
+  const r = parsea(["api", "run", conKbSinQuery.nombre, "--var", "kbId=abc", "--var", "query=oficinas Regional Cali"]);
+  await comprobar(
+    `"${conKbSinQuery.nombre}" --var query: avisa por stderr y sigue hasta la config`,
+    [/--var query no lo usa esta petición; variables que sí usa: .*kbId/.test(r.stderr), /SQ_TEST_API_URL/.test(r.stderr)],
+    [true, true],
+  );
+  // Con --strict es un error de uso, antes de la config.
+  const e = parsea(["api", "run", conKbSinQuery.nombre, "--var", "kbId=abc", "--var", "query=x", "--strict"]);
+  await comprobar("y con --strict sale 2 sin llegar a la config", [e.status, /--var query no lo usa/.test(e.stderr), /SQ_TEST_API_URL/.test(e.stderr)], [EXIT_USAGE, true, false]);
+  // Las variables que sí usa no disparan nada, ni con --strict.
+  const ok = parsea(["api", "run", conKbSinQuery.nombre, "--var", "kbId=abc", "--strict"]);
+  await comprobar("una variable usada no avisa, ni con --strict", [/no lo usa/.test(ok.stderr), /SQ_TEST_API_URL/.test(ok.stderr)], [false, true]);
+}
+await comprobar(
+  "`api list --verbose` agrega la columna VARIABLES; sin --verbose no está",
+  () => [/VARIABLES/.test(parsea(["api", "list", "--verbose"]).stdout), /VARIABLES/.test(parsea(["api", "list"]).stdout)],
+  [true, false],
+);
 
 // Y los nombres que el CI TODAVÍA escribe a mano: que sigan resolviendo a una
 // sola petición. Hoy son correctos —los verifiqué uno por uno—, y lo que cierra
